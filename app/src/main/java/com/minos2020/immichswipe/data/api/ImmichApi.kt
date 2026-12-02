@@ -31,6 +31,15 @@ interface ImmichApi {
     @POST("api/search/statistics")
     suspend fun getSearchStatistics(@Body request: SearchAssetsRequest): SearchStatisticsResponse
 
+    /**
+     * Valeurs EXIF connues du serveur (type = "camera-make" ou "camera-model").
+     */
+    @GET("api/search/suggestions")
+    suspend fun getSearchSuggestions(
+        @retrofit2.http.Query("type") type: String,
+        @retrofit2.http.Query("make") make: String? = null
+    ): List<String?>
+
     @GET("api/assets/{id}")
     suspend fun getAssetDetail(@Path("id") assetId: String): Asset
 

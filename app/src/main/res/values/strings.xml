@@ -96,6 +96,17 @@
     <string name="settings_section_tri">Sorting</string>
     <string name="settings_include_archived_label">Include external archives</string>
     <string name="settings_include_archived_desc">View and sort photos that have been archived in Immich (outside of Immich Swipe)</string>
+    <string name="settings_camera_filter_label">Exclude cameras</string>
+    <string name="settings_camera_filter_none">Photos from all cameras are shown</string>
+    <plurals name="settings_camera_filter_count">
+        <item quantity="one">%1$d camera hidden from sorting</item>
+        <item quantity="other">%1$d cameras hidden from sorting</item>
+    </plurals>
+    <string name="settings_camera_filter_dialog_title">Exclude cameras</string>
+    <string name="settings_camera_filter_dialog_desc">Photos taken with the checked cameras (EXIF make and model) won\'t appear in the sorting stack. Photos without camera info are always shown.</string>
+    <string name="settings_camera_filter_empty">No camera info found on your Immich server.</string>
+    <string name="settings_camera_filter_error">Could not load cameras: %1$s</string>
+    <string name="settings_camera_filter_clear">Clear all</string>
     <string name="settings_skip_lifespan_label">SKIP lifespan</string>
     <string name="settings_skip_lifespan_desc">After this delay, \'skipped\' photos become \'unsorted\' again and reappear in albums for re-evaluation. You can always review them via the SKIPs collection.</string>
     <string name="settings_skip_never">SKIP never return</string>

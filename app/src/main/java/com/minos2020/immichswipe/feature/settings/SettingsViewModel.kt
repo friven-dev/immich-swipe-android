@@ -189,6 +189,11 @@ class SettingsViewModel(
             }
         }
         viewModelScope.launch {
+            sessionRepository.excludedCameras.collect { cameras ->
+                _uiState.update { it.copy(excludedCameras = cameras) }
+            }
+        }
+        viewModelScope.launch {
             sessionRepository.defaultCardDisplayMode.collect { mode ->
                 _uiState.update { it.copy(defaultCardDisplayMode = mode) }
             }
@@ -321,6 +326,37 @@ class SettingsViewModel(
         viewModelScope.launch {
             sessionRepository.saveIncludeArchived(include)
         }
+    }
+
+    /** Ouvre le sélecteur d'appareils photo et charge la liste depuis le serveur. */
+    fun openCameraFilterDialog() {
+        _uiState.update { it.copy(showCameraFilterDialog = true, isLoadingCameras = true, cameraLoadError = null) }
+        viewModelScope.launch {
+            try {
+                val cameras = com.minos2020.immichswipe.data.repository.AssetRepository().getKnownCameras()
+                _uiState.update { it.copy(availableCameras = cameras, isLoadingCameras = false) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                AppLogger.e("Settings", "Erreur chargement appareils photo", e)
+                _uiState.update { it.copy(isLoadingCameras = false, cameraLoadError = e.message ?: "Error") }
+            }
+        }
+    }
+
+    fun dismissCameraFilterDialog() {
+        _uiState.update { it.copy(showCameraFilterDialog = false) }
+    }
+
+    fun setCameraExcluded(key: String, excluded: Boolean) {
+        val current = _uiState.value.excludedCameras
+        val updated = if (excluded) current + key else current - key
+        _uiState.update { it.copy(excludedCameras = updated) }
+        viewModelScope.launch { sessionRepository.saveExcludedCameras(updated) }
+    }
+
+    fun clearExcludedCameras() {
+        _uiState.update { it.copy(excludedCameras = emptySet()) }
+        viewModelScope.launch { sessionRepository.saveExcludedCameras(emptySet()) }
     }
 
     fun setDefaultCardDisplayMode(mode: com.minos2020.immichswipe.core.CardDisplayMode) {

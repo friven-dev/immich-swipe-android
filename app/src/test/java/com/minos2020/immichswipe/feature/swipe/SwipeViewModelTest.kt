@@ -46,6 +46,7 @@ class SwipeViewModelTest {
     // Sources de données stables pour les Mocks
     private val sessionConfigFlow = MutableStateFlow<SessionConfig?>(SessionConfig("http://url", "key", testUserId))
     private val includeArchivedFlow = MutableStateFlow(false)
+    private val excludedCamerasFlow = MutableStateFlow<Set<String>>(emptySet())
     private val swipeSortOrderFlow = MutableStateFlow(SwipeSortOrder.DATE_DESC)
     private val swipeSortPriorityFlow = MutableStateFlow(SwipeSortPriority.NONE)
     private val decisionsFlow = MutableStateFlow<List<SwipeDecisionEntity>>(emptyList())
@@ -67,6 +68,7 @@ class SwipeViewModelTest {
 
         every { sessionRepository.sessionConfig } returns sessionConfigFlow
         every { sessionRepository.includeArchived } returns includeArchivedFlow
+        every { sessionRepository.excludedCameras } returns excludedCamerasFlow
         every { sessionRepository.swipeSortOrder } returns swipeSortOrderFlow
         every { sessionRepository.swipeSortPriority } returns swipeSortPriorityFlow
         every { sessionRepository.defaultCardDisplayMode } returns MutableStateFlow(CardDisplayMode.FILL)
@@ -138,6 +140,33 @@ class SwipeViewModelTest {
 
         // THEN
         assertEquals("La timeline doit contenir 7 photos (10 total - 3 synchro)", 7, viewModel.uiState.value.totalCount)
+    }
+
+    @Test
+    fun `Assets from excluded cameras are removed from the work pile`() = runTest {
+        // GIVEN : 2 photos reflex, 2 photos téléphone, 1 sans EXIF
+        fun withCamera(id: String, make: String?, model: String?) =
+            createAsset(id).copy(exifInfo = com.minos2020.immichswipe.domain.model.ExifInfo(make = make, model = model))
+        assetsFlow.value = listOf(
+            withCamera("slr_1", "Canon", "Canon EOS 5D Mark IV"),
+            withCamera("slr_2", "  canon ", "CANON EOS 5D MARK IV"),
+            withCamera("phone_1", "Google", "Pixel 8"),
+            withCamera("phone_2", "Google", "Pixel 8"),
+            createAsset("no_exif")
+        )
+        excludedCamerasFlow.value = setOf(com.minos2020.immichswipe.core.CameraFilter.key("Canon", "Canon EOS 5D Mark IV"))
+
+        val viewModel = SwipeViewModel(assetRepository, sessionRepository, swipeDecisionRepository, albumRepository, testAlbum)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(3, viewModel.uiState.value.totalCount)
+        // (le mock relaxed de getAssetDetail remplace l'asset courant, on vérifie donc seulement l'absence des reflex)
+        assertEquals(emptyList<String>(), viewModel.uiState.value.assets.map { it.id }.filter { it.startsWith("slr_") })
+
+        // WHEN : on retire l'exclusion, les photos reviennent
+        excludedCamerasFlow.value = emptySet()
+        testScheduler.advanceUntilIdle()
+        assertEquals(5, viewModel.uiState.value.totalCount)
     }
 
     @Test

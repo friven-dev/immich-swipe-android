@@ -90,6 +90,18 @@
     <string name="settings_section_tri">Ordenación</string>
     <string name="settings_include_archived_label">Incluir archivados externos</string>
     <string name="settings_include_archived_desc">Mostrar y ordenar las fotos ya archivadas en Immich (fuera de Immich Swipe)</string>
+    <string name="settings_camera_filter_label">Excluir cámaras</string>
+    <string name="settings_camera_filter_none">Se muestran las fotos de todas las cámaras</string>
+    <plurals name="settings_camera_filter_count">
+        <item quantity="one">%1$d cámara oculta en la clasificación</item>
+        <item quantity="many">%1$d cámaras ocultas en la clasificación</item>
+        <item quantity="other">%1$d cámaras ocultas en la clasificación</item>
+    </plurals>
+    <string name="settings_camera_filter_dialog_title">Excluir cámaras</string>
+    <string name="settings_camera_filter_dialog_desc">Las fotos tomadas con las cámaras marcadas (marca y modelo EXIF) no aparecerán en la pila de clasificación. Las fotos sin información de cámara siempre se muestran.</string>
+    <string name="settings_camera_filter_empty">No se encontró información de cámara en tu servidor Immich.</string>
+    <string name="settings_camera_filter_error">No se pudieron cargar las cámaras: %1$s</string>
+    <string name="settings_camera_filter_clear">Borrar todo</string>
     <string name="settings_skip_lifespan_label">Duración de SKIP</string>
     <string name="settings_skip_lifespan_desc">Tras este plazo, las fotos \'omitidas\' vuelven a estar \'sin ordenar\' para reevalarlas.</string>
     <string name="settings_skip_never">SKIP nunca vuelve</string>

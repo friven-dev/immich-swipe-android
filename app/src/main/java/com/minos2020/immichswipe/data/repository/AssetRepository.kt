@@ -194,6 +194,24 @@ class AssetRepository(
     }
 
     /**
+     * Liste les appareils photo (make + model) connus du serveur, d'après les données EXIF.
+     */
+    suspend fun getKnownCameras(): List<com.minos2020.immichswipe.core.CameraOption> = coroutineScope {
+        val makes = api.getSearchSuggestions(type = "camera-make").filterNotNull().filter { it.isNotBlank() }
+        makes.map { make ->
+            async {
+                val models = try {
+                    api.getSearchSuggestions(type = "camera-model", make = make).filterNotNull().filter { it.isNotBlank() }
+                } catch (_: Exception) { emptyList() }
+                if (models.isEmpty()) listOf(com.minos2020.immichswipe.core.CameraOption(make, ""))
+                else models.map { com.minos2020.immichswipe.core.CameraOption(make, it) }
+            }
+        }.awaitAll().flatten()
+            .distinctBy { it.key }
+            .sortedWith(compareBy({ it.make.lowercase() }, { it.model.lowercase() }))
+    }
+
+    /**
      * Récupère les détails complets (EXIF, taille, albums...) d'un asset spécifique.
      * Indexe automatiquement l'asset dans ses albums pour synchroniser les compteurs.
      */

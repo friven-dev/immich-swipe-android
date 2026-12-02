@@ -7,6 +7,7 @@ import com.minos2020.immichswipe.core.AppLogger
 import com.minos2020.immichswipe.core.CardDisplayMode
 import com.minos2020.immichswipe.core.SessionManager
 import com.minos2020.immichswipe.core.SwipeSortOrder
+import com.minos2020.immichswipe.core.CameraFilter
 import com.minos2020.immichswipe.core.SwipeSortPriority
 import com.minos2020.immichswipe.core.ImmichOpenMode
 import com.minos2020.immichswipe.data.repository.SessionRepository
@@ -318,8 +319,12 @@ class SwipeViewModel(
                     swipeDecisionRepository.getDecisionsForAlbum(album.id, config.userId),
                     allAssetsFoundFlow,
                     isAssetsLoadingFlow,
-                    sessionRepository.sessionConfig // On ajoute la config ici pour être réactif au changement d'utilisateur
-                ) { localDecisions, allAssetsFound, isFetching, currentConfig ->
+                    sessionRepository.sessionConfig, // On ajoute la config ici pour être réactif au changement d'utilisateur
+                    sessionRepository.excludedCameras
+                ) { localDecisions, allAssetsFoundRaw, isFetching, currentConfig, excludedCameras ->
+                    // Filtre appareil photo : on retire les assets pris avec un appareil exclu (EXIF make/model)
+                    val allAssetsFound = if (excludedCameras.isEmpty()) allAssetsFoundRaw
+                        else allAssetsFoundRaw.filterNot { CameraFilter.isExcluded(it, excludedCameras) }
                     // SECURITÉ ANTI-FUITE : Si l'utilisateur a changé, on vide tout
                     if (currentConfig != null && lastLoadedUserId != null && lastLoadedUserId != currentConfig.userId) {
                          android.util.Log.w("Swipe", "Fuite détectée (UserId différent), purge forcée")

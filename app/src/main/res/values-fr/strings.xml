@@ -97,6 +97,18 @@
     <string name="settings_section_tri">Tri</string>
     <string name="settings_include_archived_label">Inclure les archives externes</string>
     <string name="settings_include_archived_desc">Afficher et trier les photos déjà archivées dans Immich (hors de Immich Swipe)</string>
+    <string name="settings_camera_filter_label">Exclure des appareils photo</string>
+    <string name="settings_camera_filter_none">Les photos de tous les appareils sont affichées</string>
+    <plurals name="settings_camera_filter_count">
+        <item quantity="one">%1$d appareil masqué du tri</item>
+        <item quantity="many">%1$d appareils masqués du tri</item>
+        <item quantity="other">%1$d appareils masqués du tri</item>
+    </plurals>
+    <string name="settings_camera_filter_dialog_title">Exclure des appareils photo</string>
+    <string name="settings_camera_filter_dialog_desc">Les photos prises avec les appareils cochés (marque et modèle EXIF) n\'apparaîtront pas dans la pile de tri. Les photos sans info d\'appareil sont toujours affichées.</string>
+    <string name="settings_camera_filter_empty">Aucune info d\'appareil trouvée sur votre serveur Immich.</string>
+    <string name="settings_camera_filter_error">Impossible de charger les appareils : %1$s</string>
+    <string name="settings_camera_filter_clear">Tout effacer</string>
     <string name="settings_skip_lifespan_label">Durée de vie des SKIP</string>
     <string name="settings_skip_lifespan_desc">Au bout de ce délai, les photos marquées SKIP redeviennent \'non triées\' et réaparaissent dans l\'album pour vous permettre de les réévaluer. Vous pouvez toujours revoir les SKIP dans la collection SKIPs.</string>
     <string name="settings_skip_never">Les SKIP ne reviennent jamais</string>

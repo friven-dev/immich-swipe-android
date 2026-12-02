@@ -126,6 +126,9 @@ class SessionRepository(context: Context) {
     val autoNextOnFav: Flow<Boolean> = dataStore.isAutoNextOnFav()
     val includeArchived: Flow<Boolean> = dataStore.isIncludeArchived()
 
+    /** Appareils photo exclus du tri (clés générées par CameraFilter.key). */
+    val excludedCameras: Flow<Set<String>> = dataStore.getExcludedCameras()
+
     /**
      * Expose le mode d'ouverture d'Immich.
      */
@@ -252,6 +255,7 @@ class SessionRepository(context: Context) {
     suspend fun saveSyncRotate(sync: Boolean) { dataStore.saveSyncRotate(sync) }
     suspend fun saveAutoNextOnFav(autoNextOnFav: Boolean) { dataStore.saveAutoNextOnFav(autoNextOnFav) }
     suspend fun saveIncludeArchived(include: Boolean) { dataStore.saveIncludeArchived(include) }
+    suspend fun saveExcludedCameras(cameras: Set<String>) { dataStore.saveExcludedCameras(cameras) }
 
     suspend fun saveImmichOpenMode(mode: ImmichOpenMode) {
         dataStore.saveImmichOpenMode(mode.name)

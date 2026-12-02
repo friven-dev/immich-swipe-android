@@ -46,6 +46,7 @@ class SessionDataStore(private val context: Context) {
         private val KEY_SWIPE_SORT_PRIORITY = stringPreferencesKey("swipe_sort_priority")
         private val KEY_IMMICH_OPEN_MODE = stringPreferencesKey("immich_open_mode")
         private val KEY_IMMICH_LONG_PRESS_WEB = androidx.datastore.preferences.core.booleanPreferencesKey("immich_long_press_web")
+        private val KEY_EXCLUDED_CAMERAS = androidx.datastore.preferences.core.stringSetPreferencesKey("excluded_cameras")
     }
 
     suspend fun saveSession(baseUrl: String, apiKey: String, userId: String) {
@@ -194,6 +195,9 @@ class SessionDataStore(private val context: Context) {
 
     fun isImmichLongPressWeb(): Flow<Boolean> = context.dataStore.data.map { it[KEY_IMMICH_LONG_PRESS_WEB] ?: true }
     suspend fun saveImmichLongPressWeb(enabled: Boolean) { context.dataStore.edit { it[KEY_IMMICH_LONG_PRESS_WEB] = enabled } }
+
+    fun getExcludedCameras(): Flow<Set<String>> = context.dataStore.data.map { it[KEY_EXCLUDED_CAMERAS] ?: emptySet() }
+    suspend fun saveExcludedCameras(cameras: Set<String>) { context.dataStore.edit { it[KEY_EXCLUDED_CAMERAS] = cameras } }
 
     suspend fun clearSession() {
         context.dataStore.edit { it.clear() }

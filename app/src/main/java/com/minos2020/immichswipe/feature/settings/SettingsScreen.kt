@@ -35,6 +35,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
@@ -213,6 +214,30 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.outline,
                         modifier = Modifier.padding(start = 40.dp, end = 16.dp, bottom = 16.dp)
                     )
+
+                    // Filtre appareil photo (EXIF)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { viewModel.openCameraFilterDialog() }
+                            .padding(horizontal = 8.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.settings_camera_filter_label), style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = if (uiState.excludedCameras.isEmpty()) stringResource(R.string.settings_camera_filter_none)
+                                       else pluralStringResource(R.plurals.settings_camera_filter_count, uiState.excludedCameras.size, uiState.excludedCameras.size),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.outline
+                            )
+                        }
+                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                    Spacer(Modifier.height(8.dp))
 
                     HorizontalDivider(modifier = Modifier.padding(bottom = 16.dp), thickness = 0.5.dp)
 
@@ -629,6 +654,74 @@ fun SettingsScreen(
             dismissButton = {
                 TextButton(onClick = { viewModel.dismissSkipLifespanWarning() }) {
                     Text(stringResource(R.string.common_cancel))
+                }
+            }
+        )
+    }
+
+    // Dialogue filtre appareil photo
+    if (uiState.showCameraFilterDialog) {
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissCameraFilterDialog() },
+            title = { Text(stringResource(R.string.settings_camera_filter_dialog_title)) },
+            text = {
+                Column {
+                    Text(
+                        text = stringResource(R.string.settings_camera_filter_dialog_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    when {
+                        uiState.isLoadingCameras -> Box(
+                            modifier = Modifier.fillMaxWidth().padding(24.dp),
+                            contentAlignment = Alignment.Center
+                        ) { CircularProgressIndicator() }
+                        uiState.cameraLoadError != null -> Text(
+                            text = stringResource(R.string.settings_camera_filter_error, uiState.cameraLoadError ?: ""),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        uiState.availableCameras.isEmpty() -> Text(
+                            text = stringResource(R.string.settings_camera_filter_empty),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        else -> Column(
+                            modifier = Modifier
+                                .heightIn(max = 400.dp)
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            uiState.availableCameras.forEach { camera ->
+                                val excluded = uiState.excludedCameras.contains(camera.key)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { viewModel.setCameraExcluded(camera.key, !excluded) }
+                                        .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Checkbox(
+                                        checked = excluded,
+                                        onCheckedChange = { viewModel.setCameraExcluded(camera.key, it) }
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(camera.label, style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.dismissCameraFilterDialog() }) {
+                    Text(stringResource(R.string.common_confirm))
+                }
+            },
+            dismissButton = {
+                if (uiState.excludedCameras.isNotEmpty()) {
+                    TextButton(onClick = { viewModel.clearExcludedCameras() }) {
+                        Text(stringResource(R.string.settings_camera_filter_clear))
+                    }
                 }
             }
         )
