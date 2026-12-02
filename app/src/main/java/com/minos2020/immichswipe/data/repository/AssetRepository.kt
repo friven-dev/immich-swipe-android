@@ -31,6 +31,10 @@ class AssetRepository(
 ) {
     private val api: ImmichApi get() = SessionManager.api ?: throw IllegalStateException("API not initialized")
 
+    companion object {
+        const val API_BATCH_SIZE = 500
+    }
+
     /**
      * Récupère les photos d'un album de manière incrémentale (Flow).
      * Émet la liste cumulative à chaque page reçue du serveur.
@@ -274,8 +278,9 @@ class AssetRepository(
      * Supprime plusieurs assets du serveur Immich.
      */
     suspend fun deleteAssets(assetIds: List<String>) {
-        if (assetIds.isNotEmpty()) {
-            api.deleteAssets(DeleteAssetsRequest(ids = assetIds, force = false))
+        // Par lots : une requête géante peut dépasser le délai d'attente du serveur
+        assetIds.chunked(API_BATCH_SIZE).forEach { batch ->
+            api.deleteAssets(DeleteAssetsRequest(ids = batch, force = false))
         }
     }
 
@@ -288,10 +293,10 @@ class AssetRepository(
         description: String? = null,
         visibility: String? = null
     ) {
-        if (assetIds.isNotEmpty()) {
+        assetIds.chunked(API_BATCH_SIZE).forEach { batch ->
             api.updateAssets(
                 UpdateAssetsRequest(
-                    ids = assetIds,
+                    ids = batch,
                     isFavorite = isFavorite,
                     description = description,
                     visibility = visibility

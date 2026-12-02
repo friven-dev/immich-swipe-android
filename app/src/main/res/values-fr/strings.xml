@@ -44,6 +44,17 @@
     <string name="home_stats_button">Statistiques</string>
     <string name="home_new_badge">NOUVEAU</string>
     <string name="home_unsynced_badge">NON SYNCHRONISÉ</string>
+    <plurals name="home_sync_all_banner">
+        <item quantity="one">%1$d modification non synchronisée</item>
+        <item quantity="many">%1$d modifications non synchronisées</item>
+        <item quantity="other">%1$d modifications non synchronisées</item>
+    </plurals>
+    <string name="home_sync_all_button">Tout synchroniser</string>
+    <string name="home_sync_all_title">Synchroniser tous les albums</string>
+    <string name="home_sync_all_msg">Ces modifications, tous albums confondus, seront envoyées à Immich :</string>
+    <string name="home_sync_all_delete_warning">%1$d photos (%2$s) seront déplacées dans la corbeille d\'Immich.</string>
+    <string name="home_sync_all_done">Toutes les modifications sont sur Immich.</string>
+    <string name="home_sync_all_error">Synchronisation interrompue : %1$s\nCe qui a déjà été envoyé est enregistré ; touchez Tout synchroniser pour envoyer le reste.</string>
     <string name="home_virtual_skipped_synced">SKIPs</string>
     <string name="home_virtual_skipped_synced_desc">Collection de tous les assets marqués SKIP et synchronisés</string>
     <string name="home_virtual_all_assets">Tous les médias</string>

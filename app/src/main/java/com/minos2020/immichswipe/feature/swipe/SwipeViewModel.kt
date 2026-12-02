@@ -981,8 +981,9 @@ class SwipeViewModel(
             AppLogger.i("Swipe", "Application des changements : DELETE(${toDelete.size}), ARCHIVE(${toArchive.size}), LOCK(${toLock.size}), KEEP(${toKeep.size}), SKIP(${toSkip.size})")
             _uiState.update { it.copy(isSyncing = true) }
             try {
-                val config = sessionRepository.sessionConfig.first() ?: return@launch
-                
+                val config = sessionRepository.sessionConfig.first()
+                    ?: throw IllegalStateException("Session not available")
+
                 // 1. Appels API en parallèle pour plus de rapidité
                 coroutineScope {
                     if (toDelete.isNotEmpty()) launch { assetRepository.deleteAssets(toDelete) }

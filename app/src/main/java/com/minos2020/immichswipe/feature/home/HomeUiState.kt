@@ -49,7 +49,15 @@ data class HomeUiState(
     
     // Actions rapides sur albums
     val pendingAlbumAction: AlbumAction? = null,
-    val pendingAlbum: Album? = null
+    val pendingAlbum: Album? = null,
+
+    // Synchronisation globale (tous les albums)
+    val pendingSync: PendingSyncSummary = PendingSyncSummary(),
+    val showSyncAllDialog: Boolean = false,
+    val isSyncingAll: Boolean = false,
+    val syncAllError: String? = null,
+    val syncAllDone: Boolean = false,
+    val syncGeneration: Int = 0 // Incrémenté après une synchro globale pour recharger l'écran de tri
 ) {
     /**
      * Retourne la liste des albums filtrée par le texte de recherche.
@@ -126,6 +134,35 @@ data class HomeUiState(
                 }
             }
         }
+}
+
+/**
+ * Décisions locales pas encore envoyées à Immich, tous albums confondus.
+ */
+data class PendingSyncSummary(
+    val keep: Int = 0,
+    val delete: Int = 0,
+    val archive: Int = 0,
+    val lock: Int = 0,
+    val skip: Int = 0,
+    val deleteBytes: Long = 0
+) {
+    val total: Int get() = keep + delete + archive + lock + skip
+
+    companion object {
+        fun from(decisions: List<com.minos2020.immichswipe.data.local.entity.SwipeDecisionEntity>): PendingSyncSummary {
+            val unsynced = decisions.filter { !it.isSynced }
+            fun count(d: String) = unsynced.count { it.decision == d }
+            return PendingSyncSummary(
+                keep = count("KEEP"),
+                delete = count("DELETE"),
+                archive = count("ARCHIVE"),
+                lock = count("LOCK"),
+                skip = count("SKIP"),
+                deleteBytes = unsynced.filter { it.decision == "DELETE" }.sumOf { it.fileSize ?: 0L }
+            )
+        }
+    }
 }
 
 /**

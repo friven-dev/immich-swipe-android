@@ -99,6 +99,17 @@ class HomeViewModel(
             }
         }
 
+        // Observe les décisions non synchronisées (tous albums) pour le bouton "Tout synchroniser"
+        viewModelScope.launch {
+            sessionRepository.sessionConfig.collectLatest { config ->
+                if (config != null) {
+                    swipeDecisionRepository.getAllDecisionsForUser(config.userId).collect { decisions ->
+                        _uiState.update { it.copy(pendingSync = PendingSyncSummary.from(decisions)) }
+                    }
+                }
+            }
+        }
+
         // Observe le nombre de SKIP synchronisés pour l'album virtuel
         viewModelScope.launch {
             sessionRepository.sessionConfig.collect { config ->
@@ -364,6 +375,100 @@ class HomeViewModel(
 
     fun dismissAlbumAction() {
         _uiState.update { it.copy(pendingAlbum = null, pendingAlbumAction = null) }
+    }
+
+    fun requestSyncAll() {
+        _uiState.update { it.copy(showSyncAllDialog = true, syncAllError = null, syncAllDone = false) }
+    }
+
+    fun dismissSyncAll() {
+        if (_uiState.value.isSyncingAll) return
+        _uiState.update { it.copy(showSyncAllDialog = false, syncAllError = null, syncAllDone = false) }
+    }
+
+    /**
+     * Envoie à Immich TOUTES les décisions non synchronisées, quel que soit l'album où elles ont été prises.
+     * Chaque type d'action est enregistré localement dès que son appel serveur réussit,
+     * pour qu'un échec en cours de route ne fasse pas renvoyer ce qui est déjà fait.
+     */
+    fun syncAll() {
+        if (_uiState.value.isSyncingAll) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSyncingAll = true, syncAllError = null) }
+            try {
+                val userId = sessionRepository.sessionConfig.first()?.userId
+                    ?: throw IllegalStateException("Session not available")
+                val pending = swipeDecisionRepository.getUnsyncedDecisions(userId)
+                fun ids(d: String) = pending.filter { it.decision == d }.map { it.assetId }
+
+                val toDelete = ids("DELETE")
+                val toArchive = ids("ARCHIVE")
+                val toLock = ids("LOCK")
+                val toKeep = ids("KEEP")
+                val toSkip = ids("SKIP")
+                AppLogger.i("Home", "Synchro globale : DELETE(${toDelete.size}), ARCHIVE(${toArchive.size}), LOCK(${toLock.size}), KEEP(${toKeep.size}), SKIP(${toSkip.size})")
+
+                var deletedDone = 0
+                var archivedDone = 0
+                var lockedDone = 0
+                var bytesSaved = 0L
+                var keptDone = 0
+                var skippedDone = 0
+                try {
+                    if (toDelete.isNotEmpty()) {
+                        assetRepository.deleteAssets(toDelete)
+                        swipeDecisionRepository.removeDecisions(toDelete, userId)
+                        deletedDone = toDelete.size
+                        bytesSaved = pending.filter { it.decision == "DELETE" }.sumOf { it.fileSize ?: 0L }
+                    }
+                    if (toArchive.isNotEmpty()) {
+                        assetRepository.updateAssets(toArchive, visibility = "archive")
+                        swipeDecisionRepository.markAsSynced(toArchive, userId)
+                        archivedDone = toArchive.size
+                    }
+                    if (toLock.isNotEmpty()) {
+                        assetRepository.updateAssets(toLock, visibility = "locked")
+                        swipeDecisionRepository.removeDecisions(toLock, userId)
+                        lockedDone = toLock.size
+                    }
+                    // KEEP et SKIP n'ont pas d'appel serveur : simple marquage local
+                    swipeDecisionRepository.markAsSynced(toKeep + toSkip, userId)
+                    keptDone = toKeep.size
+                    skippedDone = toSkip.size
+                } finally {
+                    // On enregistre l'historique de ce qui a réellement abouti, même en cas d'échec partiel
+                    if (deletedDone + archivedDone + lockedDone + keptDone + skippedDone > 0) {
+                        // Comme la synchro par album : un asset qui était déjà un SKIP synchronisé
+                        // sort de la catégorie SKIP de l'historique
+                        val doneDecisions = buildSet {
+                            if (deletedDone > 0) add("DELETE")
+                            if (archivedDone > 0) add("ARCHIVE")
+                            if (lockedDone > 0) add("LOCK")
+                            if (keptDone > 0) add("KEEP")
+                            if (skippedDone > 0) add("SKIP")
+                        }
+                        val resyncedSkips = pending.count { it.wasSyncedSkip && it.decision in doneDecisions }
+                        swipeDecisionRepository.saveSyncHistory(
+                            userId = userId,
+                            deletedCount = deletedDone,
+                            bytesSaved = bytesSaved,
+                            keptCount = keptDone,
+                            archivedCount = archivedDone,
+                            lockedCount = lockedDone,
+                            skippedCount = skippedDone - resyncedSkips
+                        )
+                    }
+                }
+
+                AppLogger.i("Home", "Synchro globale réussie")
+                _uiState.update { it.copy(isSyncingAll = false, syncAllDone = true, syncGeneration = it.syncGeneration + 1) }
+                refreshAlbums()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                AppLogger.e("Home", "Échec de la synchro globale", e)
+                _uiState.update { it.copy(isSyncingAll = false, syncAllError = e.message ?: e.javaClass.simpleName, syncGeneration = it.syncGeneration + 1) }
+            }
+        }
     }
 
     /**

@@ -42,6 +42,17 @@
     <string name="home_stats_button">Estadísticas</string>
     <string name="home_new_badge">NUEVO</string>
     <string name="home_unsynced_badge">SIN SINCRONIZAR</string>
+    <plurals name="home_sync_all_banner">
+        <item quantity="one">%1$d cambio sin sincronizar</item>
+        <item quantity="many">%1$d cambios sin sincronizar</item>
+        <item quantity="other">%1$d cambios sin sincronizar</item>
+    </plurals>
+    <string name="home_sync_all_button">Sincronizar todo</string>
+    <string name="home_sync_all_title">Sincronizar todos los álbumes</string>
+    <string name="home_sync_all_msg">Estos cambios de todos los álbumes se enviarán a Immich:</string>
+    <string name="home_sync_all_delete_warning">%1$d fotos (%2$s) se moverán a la papelera de Immich.</string>
+    <string name="home_sync_all_done">Todos los cambios están en Immich.</string>
+    <string name="home_sync_all_error">Sincronización interrumpida: %1$s\nLo ya enviado está guardado; toca Sincronizar todo para enviar el resto.</string>
     <string name="home_virtual_skipped_synced">SKIPs</string>
     <string name="home_user_fallback">Usuario</string>
     <string name="home_album_reset_title">¿Reiniciar decisiones?</string>

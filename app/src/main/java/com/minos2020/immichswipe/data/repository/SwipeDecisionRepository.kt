@@ -58,9 +58,18 @@ class SwipeDecisionRepository(
      * Marque plusieurs assets comme synchronisés pour un utilisateur.
      */
     suspend fun markAsSynced(assetIds: List<String>, userId: String) {
-        if (assetIds.isNotEmpty()) {
-            swipeDecisionDao.markAsSynced(assetIds, userId)
+        // Par lots pour rester sous la limite de variables SQLite (999 sur les anciens Android)
+        assetIds.chunked(DB_BATCH_SIZE).forEach { batch ->
+            swipeDecisionDao.markAsSynced(batch, userId)
         }
+    }
+
+    /** Toutes les décisions non synchronisées d'un utilisateur (lecture ponctuelle). */
+    suspend fun getUnsyncedDecisions(userId: String): List<SwipeDecisionEntity> =
+        swipeDecisionDao.getAllDecisionsForUserRaw(userId).filter { !it.isSynced }
+
+    companion object {
+        const val DB_BATCH_SIZE = 500
     }
 
     /**
@@ -93,7 +102,9 @@ class SwipeDecisionRepository(
      * Supprime plusieurs décisions d'un coup.
      */
     suspend fun removeDecisions(assetIds: List<String>, userId: String) {
-        swipeDecisionDao.deleteDecisions(assetIds, userId)
+        assetIds.chunked(DB_BATCH_SIZE).forEach { batch ->
+            swipeDecisionDao.deleteDecisions(batch, userId)
+        }
     }
 
     /**

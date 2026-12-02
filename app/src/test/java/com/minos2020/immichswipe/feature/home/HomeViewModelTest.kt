@@ -160,4 +160,66 @@ class HomeViewModelTest {
         coVerify(atLeast = 1) { albumRepository.refreshAlbums(true) }
         assertTrue("Le state du VM devrait être mis à jour", testViewModel.uiState.value.includeArchived)
     }
+
+    private fun decision(id: String, d: String, album: String = "album-$id", size: Long? = null, wasSyncedSkip: Boolean = false) =
+        com.minos2020.immichswipe.data.local.entity.SwipeDecisionEntity(
+            assetId = id, albumId = album, userId = "user-id", decision = d,
+            fileSize = size, isSynced = false, wasSyncedSkip = wasSyncedSkip
+        )
+
+    @Test
+    fun `syncAll sends every unsynced decision from every album`() = runTest {
+        coEvery { swipeDecisionRepository.getUnsyncedDecisions("user-id") } returns listOf(
+            decision("d1", "DELETE", "a", 100), decision("d2", "DELETE", "b", 50),
+            decision("ar1", "ARCHIVE", "a"), decision("l1", "LOCK", "c"),
+            decision("k1", "KEEP", "a"), decision("k2", "KEEP", "d"), decision("s1", "SKIP", "e")
+        )
+
+        viewModel.syncAll()
+
+        coVerify { assetRepository.deleteAssets(listOf("d1", "d2")) }
+        coVerify { assetRepository.updateAssets(listOf("ar1"), visibility = "archive") }
+        coVerify { assetRepository.updateAssets(listOf("l1"), visibility = "locked") }
+        coVerify { swipeDecisionRepository.removeDecisions(listOf("d1", "d2"), "user-id") }
+        coVerify { swipeDecisionRepository.removeDecisions(listOf("l1"), "user-id") }
+        coVerify { swipeDecisionRepository.markAsSynced(listOf("ar1"), "user-id") }
+        coVerify { swipeDecisionRepository.markAsSynced(listOf("k1", "k2", "s1"), "user-id") }
+        coVerify {
+            swipeDecisionRepository.saveSyncHistory(
+                userId = "user-id", deletedCount = 2, bytesSaved = 150, keptCount = 2,
+                archivedCount = 1, lockedCount = 1, skippedCount = 1
+            )
+        }
+        assertTrue(viewModel.uiState.value.syncAllDone)
+        assertFalse(viewModel.uiState.value.isSyncingAll)
+        assertEquals(null, viewModel.uiState.value.syncAllError)
+    }
+
+    @Test
+    fun `syncAll stops and keeps decisions unsynced when the server rejects deletes`() = runTest {
+        coEvery { swipeDecisionRepository.getUnsyncedDecisions("user-id") } returns listOf(
+            decision("d1", "DELETE"), decision("k1", "KEEP")
+        )
+        coEvery { assetRepository.deleteAssets(any()) } throws RuntimeException("HTTP 500")
+
+        viewModel.syncAll()
+
+        coVerify(exactly = 0) { swipeDecisionRepository.removeDecisions(any(), any()) }
+        coVerify(exactly = 0) { swipeDecisionRepository.markAsSynced(any(), any()) }
+        coVerify(exactly = 0) { swipeDecisionRepository.saveSyncHistory(any(), any(), any(), any(), any(), any(), any()) }
+        assertEquals("HTTP 500", viewModel.uiState.value.syncAllError)
+        assertFalse(viewModel.uiState.value.isSyncingAll)
+    }
+
+    @Test
+    fun `pending sync summary counts only unsynced decisions`() {
+        val summary = PendingSyncSummary.from(listOf(
+            decision("d1", "DELETE", size = 10), decision("k1", "KEEP"),
+            decision("k2", "KEEP").copy(isSynced = true)
+        ))
+        assertEquals(2, summary.total)
+        assertEquals(1, summary.delete)
+        assertEquals(1, summary.keep)
+        assertEquals(10L, summary.deleteBytes)
+    }
 }

@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -106,7 +107,7 @@ fun HomeScreen(
     val swipeViewModel: SwipeViewModel? = if (uiState.selectedAlbum != null) {
         val album = uiState.selectedAlbum!!
         viewModel(
-            key = "${album.id}-${album.assetCount}-$sessionKey",
+            key = "${album.id}-${album.assetCount}-$sessionKey-${uiState.syncGeneration}",
             factory = SwipeViewModelFactory(
                 assetRepository,
                 viewModel.getSessionRepository(),
@@ -435,6 +436,39 @@ fun HomeScreen(
                                 unfocusedBorderColor = Color.Transparent
                             )
                         )
+
+                        // Bandeau "Tout synchroniser" quand des décisions attendent d'être envoyées
+                        if (uiState.pendingSync.total > 0) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Default.CloudUpload,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(
+                                        text = pluralStringResource(R.plurals.home_sync_all_banner, uiState.pendingSync.total, uiState.pendingSync.total),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(onClick = { viewModel.requestSyncAll() }) {
+                                        Text(stringResource(R.string.home_sync_all_button), fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -594,6 +628,79 @@ fun HomeScreen(
         StatsPopup(
             stats = uiState.stats,
             onClose = { viewModel.toggleStatsPopup(false) }
+        )
+    }
+
+    // Dialogue "Tout synchroniser"
+    if (uiState.showSyncAllDialog) {
+        val pending = uiState.pendingSync
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissSyncAll() },
+            title = { Text(stringResource(R.string.home_sync_all_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    when {
+                        uiState.isSyncingAll -> {
+                            Text(stringResource(R.string.swipe_syncing))
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                        uiState.syncAllError != null -> Text(
+                            stringResource(R.string.home_sync_all_error, uiState.syncAllError ?: ""),
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        uiState.syncAllDone -> Text(stringResource(R.string.home_sync_all_done))
+                        else -> {
+                            Text(stringResource(R.string.home_sync_all_msg))
+                            Spacer(Modifier.height(4.dp))
+                            listOf(
+                                Triple(R.string.swipe_delete, pending.delete, Icons.Default.Delete),
+                                Triple(R.string.swipe_archive, pending.archive, Icons.Default.Archive),
+                                Triple(R.string.swipe_locked, pending.lock, Icons.Default.Lock),
+                                Triple(R.string.swipe_keep, pending.keep, Icons.Default.Check),
+                                Triple(R.string.swipe_skip, pending.skip, Icons.Default.Schedule)
+                            ).filter { it.second > 0 }.forEach { (label, count, icon) ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.outline)
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(stringResource(label), modifier = Modifier.weight(1f))
+                                    Text(count.toString(), fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            if (pending.delete > 0) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    stringResource(R.string.home_sync_all_delete_warning, pending.delete, formatSize(pending.deleteBytes)),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (uiState.syncAllDone || uiState.syncAllError != null) {
+                    TextButton(onClick = { viewModel.dismissSyncAll() }) {
+                        Text(stringResource(R.string.common_close))
+                    }
+                } else {
+                    Button(
+                        onClick = { viewModel.syncAll() },
+                        enabled = !uiState.isSyncingAll && pending.total > 0,
+                        colors = if (pending.delete > 0) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error) else ButtonDefaults.buttonColors()
+                    ) {
+                        Text(stringResource(R.string.common_confirm_sync, pending.total))
+                    }
+                }
+            },
+            dismissButton = {
+                if (!uiState.isSyncingAll && !uiState.syncAllDone && uiState.syncAllError == null) {
+                    TextButton(onClick = { viewModel.dismissSyncAll() }) {
+                        Text(stringResource(R.string.common_cancel))
+                    }
+                }
+            },
+            shape = RoundedCornerShape(24.dp)
         )
     }
 
