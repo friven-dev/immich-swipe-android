@@ -260,7 +260,7 @@ fun HomeScreen(
                                         expanded = showSortMenu,
                                         onDismissRequest = { showSortMenu = false },
                                         modifier = Modifier
-                                            .width(220.dp)
+                                            .width(260.dp)
                                             .background(MaterialTheme.colorScheme.surface),
                                         shape = RoundedCornerShape(24.dp)
                                     ) {
@@ -337,7 +337,54 @@ fun HomeScreen(
                                             selected = swipeUiState.sortPriority == SwipeSortPriority.PHOTOS_FIRST,
                                             onClick = { swipeViewModel.setSortPriority(SwipeSortPriority.PHOTOS_FIRST); showSortMenu = false }
                                         )
-                                        
+
+                                        // Filtre par appareil photo : appareils présents dans cet album
+                                        if (swipeUiState.albumCameras.isNotEmpty()) {
+                                            HorizontalDivider(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                                thickness = 0.5.dp,
+                                                color = MaterialTheme.colorScheme.outlineVariant
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.swipe_sort_cameras_title).uppercase(),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
+                                            )
+                                            swipeUiState.albumCameras.forEach { camera ->
+                                                val shown = camera.key !in swipeUiState.excludedCameras
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                                            Text(
+                                                                text = camera.label,
+                                                                style = MaterialTheme.typography.bodyMedium,
+                                                                color = if (shown) MaterialTheme.colorScheme.onSurface
+                                                                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                                                modifier = Modifier.weight(1f)
+                                                            )
+                                                            Text(
+                                                                text = camera.count.toString(),
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                            )
+                                                        }
+                                                    },
+                                                    leadingIcon = {
+                                                        Checkbox(
+                                                            checked = shown,
+                                                            onCheckedChange = null,
+                                                            modifier = Modifier.size(20.dp)
+                                                        )
+                                                    },
+                                                    // Le menu reste ouvert pour cocher plusieurs appareils
+                                                    onClick = { swipeViewModel.setCameraExcluded(camera.key, excluded = shown) }
+                                                )
+                                            }
+                                        }
+
+
                                         Spacer(Modifier.height(8.dp))
                                     }
                                 }

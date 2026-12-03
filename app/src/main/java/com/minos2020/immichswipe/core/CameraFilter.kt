@@ -42,3 +42,17 @@ object CameraFilter {
 
     private fun normalize(value: String?): String = value?.trim()?.lowercase() ?: ""
 }
+
+/** A camera found in the current album, with how many of its assets it took. */
+data class CameraCount(val key: String, val label: String, val count: Int)
+
+/** Lists the cameras present in [assets], most used first. Assets without camera EXIF are ignored. */
+fun CameraFilter.summarize(assets: List<Asset>): List<CameraCount> =
+    assets.mapNotNull { it.exifInfo }
+        .filter { !it.make.isNullOrBlank() || !it.model.isNullOrBlank() }
+        .groupBy { key(it.make, it.model) }
+        .map { (key, exifs) ->
+            val first = exifs.first()
+            CameraCount(key, label(first.make.orEmpty(), first.model.orEmpty()), exifs.size)
+        }
+        .sortedWith(compareByDescending<CameraCount> { it.count }.thenBy { it.label.lowercase() })

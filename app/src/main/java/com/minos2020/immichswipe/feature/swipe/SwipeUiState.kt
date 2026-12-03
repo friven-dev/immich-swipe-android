@@ -7,6 +7,7 @@ import com.minos2020.immichswipe.core.IconPosition
 import com.minos2020.immichswipe.core.CardDisplayMode
 import com.minos2020.immichswipe.core.SwipeSortOrder
 import com.minos2020.immichswipe.core.SwipeSortPriority
+import com.minos2020.immichswipe.core.CameraCount
 import com.minos2020.immichswipe.core.ImmichOpenMode
 
 /**
@@ -59,6 +60,8 @@ data class SwipeUiState(
     val cardDisplayMode: CardDisplayMode = CardDisplayMode.FILL,
     val sortOrder: SwipeSortOrder = SwipeSortOrder.DATE_DESC,
     val sortPriority: SwipeSortPriority = SwipeSortPriority.NONE,
+    val albumCameras: List<CameraCount> = emptyList(), // Appareils présents dans l'album (avant filtre)
+    val excludedCameras: Set<String> = emptySet(),
     val shareButtonPosition: IconPosition = IconPosition.TOP_LEFT,
     val rotateButtonPosition: IconPosition = IconPosition.BOTTOM_RIGHT,
     val immichOpenMode: ImmichOpenMode = ImmichOpenMode.APP,

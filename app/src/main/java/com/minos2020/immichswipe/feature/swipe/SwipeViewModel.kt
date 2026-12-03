@@ -8,6 +8,7 @@ import com.minos2020.immichswipe.core.CardDisplayMode
 import com.minos2020.immichswipe.core.SessionManager
 import com.minos2020.immichswipe.core.SwipeSortOrder
 import com.minos2020.immichswipe.core.CameraFilter
+import com.minos2020.immichswipe.core.summarize
 import com.minos2020.immichswipe.core.SwipeSortPriority
 import com.minos2020.immichswipe.core.ImmichOpenMode
 import com.minos2020.immichswipe.data.repository.SessionRepository
@@ -330,6 +331,11 @@ class SwipeViewModel(
                          android.util.Log.w("Swipe", "Fuite détectée (UserId différent), purge forcée")
                          return@combine Triple(emptyList<SwipeDecisionEntity>(), emptyList<Asset>(), isFetching)
                     }
+                    // Appareils présents dans l'album (liste brute, pour pouvoir ré-inclure un appareil exclu)
+                    _uiState.value = _uiState.value.copy(
+                        albumCameras = CameraFilter.summarize(allAssetsFoundRaw),
+                        excludedCameras = excludedCameras
+                    )
                     Triple(localDecisions, allAssetsFound, isFetching)
                 }.collect { (localDecisions, allAssetsFound, isFetching) ->
                     // Re-vérification après le collect pour être absolument certain avant de mettre à jour le State
@@ -557,6 +563,14 @@ class SwipeViewModel(
 
     fun setSortPriority(priority: SwipeSortPriority) {
         viewModelScope.launch { sessionRepository.saveSwipeSortPriority(priority) }
+    }
+
+    /** Masque ou ré-affiche les médias d'un appareil photo (réglage global, partagé avec les Paramètres). */
+    fun setCameraExcluded(key: String, excluded: Boolean) {
+        viewModelScope.launch {
+            val current = sessionRepository.excludedCameras.first()
+            sessionRepository.saveExcludedCameras(if (excluded) current + key else current - key)
+        }
     }
 
     private fun loadAssetDetail(assetId: String, index: Int) {
