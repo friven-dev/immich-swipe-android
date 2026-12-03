@@ -18,7 +18,9 @@ object RetrofitFactory {
     fun create(config: SessionConfig): ImmichApi {
         // Intercepteur pour logger les requêtes et réponses HTTP
         val logging = HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BODY
+            // BASIC : une ligne par requête. BODY journalisait chaque réponse JSON complète et les en-têtes
+            // (dont x-api-key), ce qui saturait logcat et ralentissait le défilement.
+            level = HttpLoggingInterceptor.Level.BASIC
         }
 
         // Intercepteur pour ajouter automatiquement la clé API dans les headers de chaque requête.

@@ -49,6 +49,12 @@ class SwipeViewModel(
     // On garde en mémoire les décisions qui étaient déjà synchronisées au début de la session
     private var initialSyncedDecisions = mapOf<String, SwipeDecision>()
     private var lastLoadedUserId: String? = null
+
+    // Cache du filtre appareil photo (voir loadAssets)
+    private var cameraCacheRaw: List<Asset>? = null
+    private var cameraCacheExcluded: Set<String>? = null
+    private var cameraCacheFiltered: List<Asset> = emptyList()
+    private var cameraCacheSummary: List<com.minos2020.immichswipe.core.CameraCount> = emptyList()
     private var assetsJob: kotlinx.coroutines.Job? = null
     private val allAssetsFoundFlow = MutableStateFlow<List<Asset>>(emptyList())
     private val isAssetsLoadingFlow = MutableStateFlow(false)
@@ -323,19 +329,30 @@ class SwipeViewModel(
                     sessionRepository.sessionConfig, // On ajoute la config ici pour être réactif au changement d'utilisateur
                     sessionRepository.excludedCameras
                 ) { localDecisions, allAssetsFoundRaw, isFetching, currentConfig, excludedCameras ->
-                    // Filtre appareil photo : on retire les assets pris avec un appareil exclu (EXIF make/model)
-                    val allAssetsFound = if (excludedCameras.isEmpty()) allAssetsFoundRaw
-                        else allAssetsFoundRaw.filterNot { CameraFilter.isExcluded(it, excludedCameras) }
+                    // Filtre appareil photo : on retire les assets pris avec un appareil exclu (EXIF make/model).
+                    // Mis en cache : ce bloc ré-émet à chaque swipe (nouvelle décision en base), alors que la
+                    // liste d'assets et les exclusions ne changent que rarement.
+                    val cameraCacheHit = allAssetsFoundRaw === cameraCacheRaw && excludedCameras == cameraCacheExcluded
+                    if (!cameraCacheHit) {
+                        cameraCacheFiltered = if (excludedCameras.isEmpty()) allAssetsFoundRaw
+                            else allAssetsFoundRaw.filterNot { CameraFilter.isExcluded(it, excludedCameras) }
+                        if (allAssetsFoundRaw !== cameraCacheRaw) cameraCacheSummary = CameraFilter.summarize(allAssetsFoundRaw)
+                        cameraCacheRaw = allAssetsFoundRaw
+                        cameraCacheExcluded = excludedCameras
+                    }
+                    val allAssetsFound = cameraCacheFiltered
                     // SECURITÉ ANTI-FUITE : Si l'utilisateur a changé, on vide tout
                     if (currentConfig != null && lastLoadedUserId != null && lastLoadedUserId != currentConfig.userId) {
                          android.util.Log.w("Swipe", "Fuite détectée (UserId différent), purge forcée")
                          return@combine Triple(emptyList<SwipeDecisionEntity>(), emptyList<Asset>(), isFetching)
                     }
                     // Appareils présents dans l'album (liste brute, pour pouvoir ré-inclure un appareil exclu)
-                    _uiState.value = _uiState.value.copy(
-                        albumCameras = CameraFilter.summarize(allAssetsFoundRaw),
-                        excludedCameras = excludedCameras
-                    )
+                    if (!cameraCacheHit) {
+                        _uiState.value = _uiState.value.copy(
+                            albumCameras = cameraCacheSummary,
+                            excludedCameras = excludedCameras
+                        )
+                    }
                     Triple(localDecisions, allAssetsFound, isFetching)
                 }.collect { (localDecisions, allAssetsFound, isFetching) ->
                     // Re-vérification après le collect pour être absolument certain avant de mettre à jour le State
