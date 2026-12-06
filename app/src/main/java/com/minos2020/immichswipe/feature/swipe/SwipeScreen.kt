@@ -57,6 +57,11 @@ import androidx.compose.ui.layout.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.material.icons.outlined.Info as OutlinedInfo
+import com.minos2020.immichswipe.core.CameraFilter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Constraints
@@ -277,12 +282,12 @@ fun SwipeScreen(
         ) {
             // BOUTON SUPPRIMER (DELETE)
             if (uiState.showKeepDeleteButtons) {
-                FloatingActionButton(
+                // Appui long : "Tout supprimer" (médias restants)
+                HoldableActionButton(
                     onClick = { viewModel.onSwipe(SwipeDecision.DELETE) },
+                    onLongClick = { viewModel.requestBulkDecision(SwipeDecision.DELETE) },
                     containerColor = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                    shape = CircleShape,
-                    modifier = Modifier.size(56.dp)
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer
                 ) {
                     Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.swipe_delete))
                 }
@@ -334,9 +339,21 @@ fun SwipeScreen(
 
             // AJOUTER À UN ALBUM
             if (uiState.showAddToAlbumButton) {
-                IconButton(
-                    onClick = { viewModel.toggleAlbumSelection(true, availableAlbums) },
-                    modifier = Modifier.size(40.dp)
+                // Appui court : ajouter à un album. Appui long : retirer d'un album.
+                val haptic = LocalHapticFeedback.current
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .combinedClickable(
+                            onClick = { viewModel.toggleAlbumSelection(true, availableAlbums) },
+                            onLongClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                viewModel.openRemoveFromAlbum()
+                            },
+                            onLongClickLabel = stringResource(R.string.swipe_remove_album_title)
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.LibraryAdd,
@@ -356,12 +373,12 @@ fun SwipeScreen(
 
             // BOUTON GARDER (KEEP)
             if (uiState.showKeepDeleteButtons) {
-                FloatingActionButton(
+                // Appui long : "Tout garder" (médias restants)
+                HoldableActionButton(
                     onClick = { viewModel.onSwipe(SwipeDecision.KEEP) },
+                    onLongClick = { viewModel.requestBulkDecision(SwipeDecision.KEEP) },
                     containerColor = MaterialGreen,
-                    contentColor = Color.White,
-                    shape = CircleShape,
-                    modifier = Modifier.size(56.dp)
+                    contentColor = Color.White
                 ) {
                     Icon(Icons.Default.Check, contentDescription = stringResource(R.string.swipe_keep))
                 }
@@ -420,6 +437,192 @@ fun SwipeScreen(
             isAdding = uiState.isAddingToAlbum
         )
     }
+
+    // Confirmation "Tout garder" / "Tout supprimer"
+    uiState.bulkDecision?.let { decision ->
+        BulkDecisionDialog(
+            decision = decision,
+            remainingCount = uiState.assets.count { it.id !in uiState.decisions },
+            remainingBytes = uiState.assets
+                .filter { it.id !in uiState.decisions }
+                .sumOf { uiState.assetSizes[it.id] ?: it.exifInfo?.fileSizeInBytes ?: 0L },
+            onConfirm = { viewModel.applyBulkDecision() },
+            onDismiss = { viewModel.requestBulkDecision(null) }
+        )
+    }
+
+    // Retirer le média d'un album
+    if (uiState.showRemoveFromAlbum) {
+        RemoveFromAlbumDialog(
+            albums = uiState.assetAlbums,
+            isLoading = uiState.isLoadingAssetAlbums,
+            removingAlbumId = uiState.removingAlbumId,
+            error = uiState.assetAlbumsError,
+            onRemove = { viewModel.removeCurrentAssetFromAlbum(it) },
+            onDismiss = { viewModel.dismissRemoveFromAlbum() }
+        )
+    }
+}
+
+/** Bouton rond (style FAB) avec appui long : utilisé pour Garder / Supprimer. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HoldableActionButton(
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    containerColor: Color,
+    contentColor: Color,
+    content: @Composable () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    Surface(
+        shape = CircleShape,
+        color = containerColor,
+        contentColor = contentColor,
+        shadowElevation = 6.dp,
+        modifier = Modifier.size(56.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onLongClick()
+                    }
+                ),
+            contentAlignment = Alignment.Center
+        ) { content() }
+    }
+}
+
+@Composable
+private fun BulkDecisionDialog(
+    decision: SwipeDecision,
+    remainingCount: Int,
+    remainingBytes: Long,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val isDelete = decision == SwipeDecision.DELETE
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                if (isDelete) Icons.Default.Delete else Icons.Default.Check,
+                contentDescription = null,
+                tint = if (isDelete) MaterialTheme.colorScheme.error else MaterialGreen
+            )
+        },
+        title = {
+            Text(stringResource(if (isDelete) R.string.swipe_bulk_delete_title else R.string.swipe_bulk_keep_title))
+        },
+        text = {
+            Column {
+                if (remainingCount == 0) {
+                    Text(stringResource(R.string.swipe_bulk_none))
+                } else {
+                    Text(
+                        pluralStringResource(
+                            if (isDelete) R.plurals.swipe_bulk_delete_msg else R.plurals.swipe_bulk_keep_msg,
+                            remainingCount, remainingCount
+                        ) + if (isDelete && remainingBytes > 0) " (${formatSize(remainingBytes)})" else ""
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        stringResource(R.string.swipe_bulk_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                enabled = remainingCount > 0,
+                colors = if (isDelete) ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                         else ButtonDefaults.textButtonColors()
+            ) {
+                Text(stringResource(if (isDelete) R.string.swipe_bulk_delete_confirm else R.string.swipe_bulk_keep_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+        },
+        shape = RoundedCornerShape(24.dp)
+    )
+}
+
+@Composable
+private fun RemoveFromAlbumDialog(
+    albums: List<Album>,
+    isLoading: Boolean,
+    removingAlbumId: String?,
+    error: String?,
+    onRemove: (Album) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Default.LibraryAdd, contentDescription = null) },
+        title = { Text(stringResource(R.string.swipe_remove_album_title)) },
+        text = {
+            Column {
+                Text(
+                    stringResource(R.string.swipe_remove_album_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(12.dp))
+                when {
+                    isLoading -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(modifier = Modifier.size(32.dp))
+                    }
+                    albums.isEmpty() && error == null -> Text(stringResource(R.string.swipe_remove_album_empty))
+                    else -> LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
+                        items(albums, key = { it.id }) { album ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    album.albumName,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 2,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                                if (removingAlbumId == album.id) {
+                                    CircularProgressIndicator(modifier = Modifier.padding(horizontal = 16.dp).size(20.dp), strokeWidth = 2.dp)
+                                } else {
+                                    TextButton(
+                                        onClick = { onRemove(album) },
+                                        enabled = removingAlbumId == null,
+                                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                                    ) { Text(stringResource(R.string.swipe_remove_album_action)) }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (error != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.swipe_remove_album_error, error),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
+        },
+        shape = RoundedCornerShape(24.dp)
+    )
 }
 
 
@@ -1259,6 +1462,19 @@ fun SwipeCard(
                                     onClick = { isFullscreenOpen = true }
                                 )
                             }
+                            // Infos (EXIF) : ouvre / ferme le panneau de métadonnées, sous le bouton plein écran
+                            if (fullscreenButtonPosition == position && !isNext) {
+                                SwipeActionIconButton(
+                                    icon = Icons.Outlined.OutlinedInfo,
+                                    contentDescription = stringResource(R.string.swipe_info_button),
+                                    onClick = {
+                                        scope.launch {
+                                            val target = if (isMetadataPulled) 0f else -metadataHeightPx
+                                            offsetY.animateTo(target, spring(dampingRatio = Spring.DampingRatioLowBouncy))
+                                        }
+                                    }
+                                )
+                            }
                             if (cardDisplayButtonPosition == position && showCardDisplayButton) {
                                 SwipeActionIconButton(
                                     icon = if (cardDisplayMode == CardDisplayMode.FILL) 
@@ -1654,7 +1870,41 @@ fun MetadataPanel(
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), thickness = 0.5.dp)
 
                 MetadataRow(Icons.Default.Description, stringResource(R.string.swipe_metadata_file), asset.originalFileName ?: stringResource(R.string.diag_unknown))
-                MetadataRow(Icons.Default.CalendarToday, stringResource(R.string.swipe_metadata_date), asset.fileCreatedAt.substringBefore("T"))
+                MetadataRow(
+                    Icons.Default.CalendarToday,
+                    stringResource(R.string.swipe_metadata_date),
+                    formatCaptureDate(asset.exifInfo?.dateTimeOriginal, asset.exifInfo?.timeZone)
+                        ?: asset.fileCreatedAt.substringBefore("T")
+                )
+                asset.exifInfo?.let { exif ->
+                    val context = LocalContext.current
+                    if (!exif.make.isNullOrBlank() || !exif.model.isNullOrBlank()) {
+                        MetadataRow(Icons.Default.PhotoCamera, stringResource(R.string.swipe_metadata_camera),
+                            CameraFilter.label(exif.make.orEmpty(), exif.model.orEmpty()))
+                    }
+                    if (!exif.lensModel.isNullOrBlank()) {
+                        MetadataRow(Icons.Default.Camera, stringResource(R.string.swipe_metadata_lens), exif.lensModel)
+                    }
+                    formatExposure(exif)?.let {
+                        MetadataRow(Icons.Default.Exposure, stringResource(R.string.swipe_metadata_exposure), it)
+                    }
+                    val place = listOfNotNull(exif.city, exif.state, exif.country)
+                        .filter { it.isNotBlank() }.distinct().joinToString(", ")
+                    val hasCoords = exif.latitude != null && exif.longitude != null
+                    if (place.isNotBlank() || hasCoords) {
+                        val label = place.ifBlank { "%.5f, %.5f".format(java.util.Locale.US, exif.latitude, exif.longitude) }
+                        MetadataRow(
+                            Icons.Default.Place, stringResource(R.string.swipe_metadata_location), label,
+                            onClick = if (hasCoords) {
+                                {
+                                    // Ouvre l'application de cartes sur la position de la photo
+                                    val geo = "geo:${exif.latitude},${exif.longitude}?q=${exif.latitude},${exif.longitude}".toUri()
+                                    try { context.startActivity(Intent(Intent.ACTION_VIEW, geo)) } catch (_: Exception) {}
+                                }
+                            } else null
+                        )
+                    }
+                }
                 val formatLabel = if (asset.fileExtension != null) "${asset.type} (.${asset.fileExtension.lowercase()})" else asset.type
                 MetadataRow(Icons.Default.Info, stringResource(R.string.swipe_metadata_format), formatLabel)
                 asset.exifInfo?.let { exif ->
@@ -1671,13 +1921,55 @@ fun MetadataPanel(
 }
 
 @Composable
-fun MetadataRow(icon: ImageVector, label: String, value: String) {
-    Row(modifier = Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+fun MetadataRow(icon: ImageVector, label: String, value: String, onClick: (() -> Unit)? = null) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Icon(imageVector = icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(16.dp))
         Text(text = label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.width(80.dp))
-        Text(text = value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = if (onClick != null) MaterialTheme.colorScheme.primary else Color.Unspecified,
+            modifier = Modifier.weight(1f)
+        )
+        if (onClick != null) {
+            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+        }
     }
+}
+
+/** Date de prise de vue EXIF (ISO-8601) affichée dans le fuseau de la photo, au format local. */
+internal fun formatCaptureDate(dateTimeOriginal: String?, timeZone: String?): String? {
+    if (dateTimeOriginal.isNullOrBlank()) return null
+    return try {
+        val instant = java.time.OffsetDateTime.parse(dateTimeOriginal)
+        val zone = try { timeZone?.let { java.time.ZoneId.of(it) } } catch (_: Exception) { null }
+            ?: java.time.ZoneId.systemDefault()
+        instant.atZoneSameInstant(zone)
+            .format(java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM, java.time.format.FormatStyle.SHORT))
+    } catch (_: Exception) {
+        null
+    }
+}
+
+/** "f/1.8 · 1/120 s · ISO 100 · 24 mm", ou null si aucune donnée. */
+internal fun formatExposure(exif: com.minos2020.immichswipe.domain.model.ExifInfo): String? {
+    fun trim(d: Double) = if (d % 1.0 == 0.0) d.toLong().toString() else "%.1f".format(java.util.Locale.US, d)
+    val parts = listOfNotNull(
+        exif.fNumber?.takeIf { it > 0 }?.let { "f/${trim(it)}" },
+        exif.exposureTime?.takeIf { it.isNotBlank() }?.let { "$it s" },
+        exif.iso?.takeIf { it > 0 }?.let { "ISO $it" },
+        exif.focalLength?.takeIf { it > 0 }?.let { "${trim(it)} mm" }
+    )
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }
 
 /**

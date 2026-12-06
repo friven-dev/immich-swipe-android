@@ -180,6 +180,30 @@
     <string name="swipe_metadata_format">Formato</string>
     <string name="swipe_metadata_size">Tamaño</string>
     <string name="swipe_metadata_resolution">Resolución</string>
+    <string name="swipe_metadata_camera">Cámara</string>
+    <string name="swipe_metadata_lens">Objetivo</string>
+    <string name="swipe_metadata_exposure">Exposición</string>
+    <string name="swipe_metadata_location">Ubicación</string>
+    <string name="swipe_info_button">Información</string>
+    <string name="swipe_bulk_keep_title">¿Conservar todo lo restante?</string>
+    <string name="swipe_bulk_delete_title">¿Eliminar todo lo restante?</string>
+    <plurals name="swipe_bulk_keep_msg">
+        <item quantity="one">Marcar para conservar el %d elemento que queda por ordenar en este álbum.</item>
+        <item quantity="other">Marcar para conservar los %d elementos que quedan por ordenar en este álbum.</item>
+    </plurals>
+    <plurals name="swipe_bulk_delete_msg">
+        <item quantity="one">Marcar para eliminar el %d elemento que queda por ordenar en este álbum.</item>
+        <item quantity="other">Marcar para eliminar los %d elementos que quedan por ordenar en este álbum.</item>
+    </plurals>
+    <string name="swipe_bulk_note">Lo que ya ordenaste no cambia. No se envía nada a Immich hasta que sincronices, y aún puedes cambiar cada elemento en el resumen.</string>
+    <string name="swipe_bulk_none">No quedan elementos por ordenar.</string>
+    <string name="swipe_bulk_keep_confirm">Conservar todo</string>
+    <string name="swipe_bulk_delete_confirm">Eliminar todo</string>
+    <string name="swipe_remove_album_title">Quitar del álbum</string>
+    <string name="swipe_remove_album_desc">Álbumes que contienen este elemento. Quitarlo de un álbum lo mantiene en tu biblioteca.</string>
+    <string name="swipe_remove_album_empty">Este elemento no está en ningún álbum.</string>
+    <string name="swipe_remove_album_action">Quitar</string>
+    <string name="swipe_remove_album_error">No se pudo modificar el álbum: %1$s</string>
     <string name="swipe_loading">Cargando…</string>
     <string name="swipe_syncing">Sincronizando…</string>
     <string name="swipe_congratulations">¡Enhorabuena! Álbum ordenado.</string>

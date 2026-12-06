@@ -194,6 +194,30 @@
     <string name="swipe_metadata_format">Format</string>
     <string name="swipe_metadata_size">Size</string>
     <string name="swipe_metadata_resolution">Resolution</string>
+    <string name="swipe_metadata_camera">Camera</string>
+    <string name="swipe_metadata_lens">Lens</string>
+    <string name="swipe_metadata_exposure">Exposure</string>
+    <string name="swipe_metadata_location">Location</string>
+    <string name="swipe_info_button">Photo info</string>
+    <string name="swipe_bulk_keep_title">Keep all remaining?</string>
+    <string name="swipe_bulk_delete_title">Delete all remaining?</string>
+    <plurals name="swipe_bulk_keep_msg">
+        <item quantity="one">Mark the %d photo left to sort in this album as Keep.</item>
+        <item quantity="other">Mark the %d photos left to sort in this album as Keep.</item>
+    </plurals>
+    <plurals name="swipe_bulk_delete_msg">
+        <item quantity="one">Mark the %d photo left to sort in this album for deletion.</item>
+        <item quantity="other">Mark the %d photos left to sort in this album for deletion.</item>
+    </plurals>
+    <string name="swipe_bulk_note">Photos you already sorted stay as they are. Nothing is sent to Immich until you sync, and you can still change single photos in the review.</string>
+    <string name="swipe_bulk_none">There are no photos left to sort.</string>
+    <string name="swipe_bulk_keep_confirm">Keep all</string>
+    <string name="swipe_bulk_delete_confirm">Delete all</string>
+    <string name="swipe_remove_album_title">Remove from album</string>
+    <string name="swipe_remove_album_desc">Albums this photo is in. Removing it from an album keeps it in your library.</string>
+    <string name="swipe_remove_album_empty">This photo is not in any album.</string>
+    <string name="swipe_remove_album_action">Remove</string>
+    <string name="swipe_remove_album_error">Could not update the album: %1$s</string>
     <string name="swipe_metadata_description">Description</string>
     <string name="swipe_metadata_description_placeholder">Add a description…</string>
     <string name="swipe_loading">Loading…</string>

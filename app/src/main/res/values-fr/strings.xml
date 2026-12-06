@@ -197,6 +197,30 @@
     <string name="swipe_metadata_format">Format</string>
     <string name="swipe_metadata_size">Taille</string>
     <string name="swipe_metadata_resolution">Résolution</string>
+    <string name="swipe_metadata_camera">Appareil</string>
+    <string name="swipe_metadata_lens">Objectif</string>
+    <string name="swipe_metadata_exposure">Exposition</string>
+    <string name="swipe_metadata_location">Lieu</string>
+    <string name="swipe_info_button">Infos photo</string>
+    <string name="swipe_bulk_keep_title">Tout garder ?</string>
+    <string name="swipe_bulk_delete_title">Tout supprimer ?</string>
+    <plurals name="swipe_bulk_keep_msg">
+        <item quantity="one">Marquer à garder le %d média restant à trier dans cet album.</item>
+        <item quantity="other">Marquer à garder les %d médias restants à trier dans cet album.</item>
+    </plurals>
+    <plurals name="swipe_bulk_delete_msg">
+        <item quantity="one">Marquer à supprimer le %d média restant à trier dans cet album.</item>
+        <item quantity="other">Marquer à supprimer les %d médias restants à trier dans cet album.</item>
+    </plurals>
+    <string name="swipe_bulk_note">Les médias déjà triés ne changent pas. Rien n\'est envoyé à Immich avant la synchronisation, et vous pouvez encore modifier chaque média dans le récapitulatif.</string>
+    <string name="swipe_bulk_none">Il ne reste aucun média à trier.</string>
+    <string name="swipe_bulk_keep_confirm">Tout garder</string>
+    <string name="swipe_bulk_delete_confirm">Tout supprimer</string>
+    <string name="swipe_remove_album_title">Retirer d\'un album</string>
+    <string name="swipe_remove_album_desc">Albums contenant ce média. Le retirer d\'un album le conserve dans votre bibliothèque.</string>
+    <string name="swipe_remove_album_empty">Ce média n\'est dans aucun album.</string>
+    <string name="swipe_remove_album_action">Retirer</string>
+    <string name="swipe_remove_album_error">Impossible de modifier l\'album : %1$s</string>
     <string name="swipe_metadata_description">Description</string>
     <string name="swipe_metadata_description_placeholder">Ajouter une description…</string>
     <string name="swipe_loading">Chargement…</string>

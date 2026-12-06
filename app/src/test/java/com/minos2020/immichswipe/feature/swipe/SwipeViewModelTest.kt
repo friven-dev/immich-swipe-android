@@ -170,6 +170,36 @@ class SwipeViewModelTest {
     }
 
     @Test
+    fun `Keep all marks only the photos without a decision and saves them in one batch`() = runTest {
+        // GIVEN : 5 photos, photo_1 déjà marquée à supprimer (non synchronisée)
+        assetsFlow.value = (1..5).map { createAsset("photo_$it") }
+        decisionsFlow.value = listOf(
+            SwipeDecisionEntity("photo_1", testAlbum.id, testUserId, "DELETE", isSynced = false)
+        )
+        io.mockk.coEvery { assetRepository.getAssetDetail(any(), any()) } answers { createAsset(firstArg()) }
+
+        val viewModel = SwipeViewModel(assetRepository, sessionRepository, swipeDecisionRepository, albumRepository, testAlbum)
+        testScheduler.advanceUntilIdle()
+        assertEquals(4, viewModel.remainingUndecidedCount())
+
+        // WHEN : appui long sur Garder puis confirmation
+        viewModel.requestBulkDecision(SwipeDecision.KEEP)
+        viewModel.applyBulkDecision()
+        testScheduler.advanceUntilIdle()
+
+        // THEN : la décision existante est conservée, les 4 autres sont gardées, en un seul enregistrement
+        val decisions = viewModel.uiState.value.decisions
+        assertEquals(SwipeDecision.DELETE, decisions["photo_1"])
+        assertEquals((2..5).map { "photo_$it" }.toSet(), decisions.filterValues { it == SwipeDecision.KEEP }.keys)
+        assertEquals(null, viewModel.uiState.value.bulkDecision)
+        io.mockk.coVerify(exactly = 1) {
+            swipeDecisionRepository.saveDecisions(
+                match { it.keys == (2..5).map { i -> "photo_$i" }.toSet() }, testAlbum.id, testUserId, "KEEP"
+            )
+        }
+    }
+
+    @Test
     fun `Remaining count must equal Total assets minus Treated assets (synced or not)`() = runTest {
         // GIVEN : 5 photos au total, 1 déjà synchronisée
         assetsFlow.value = (1..5).map { createAsset("photo_$it") }

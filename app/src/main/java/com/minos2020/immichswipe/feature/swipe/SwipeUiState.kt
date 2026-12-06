@@ -73,6 +73,16 @@ data class SwipeUiState(
     val albumSearchQuery: String = "",
     val isAddingToAlbum: Boolean = false,
 
+    // Retrait d'un album (appui long sur le bouton album)
+    val showRemoveFromAlbum: Boolean = false,
+    val assetAlbums: List<Album> = emptyList(),
+    val isLoadingAssetAlbums: Boolean = false,
+    val removingAlbumId: String? = null,
+    val assetAlbumsError: String? = null,
+
+    // Tout garder / tout supprimer (appui long sur les boutons vert / rouge) : décision à confirmer
+    val bulkDecision: SwipeDecision? = null,
+
     // Statistiques pré-calculées pour le Review Screen (Performance)
     val summaryDeletedAssets: List<Asset> = emptyList(),
     val summaryCounts: Map<SwipeDecision, Int> = emptyMap(),

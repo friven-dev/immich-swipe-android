@@ -55,6 +55,32 @@ class SwipeDecisionRepository(
     }
 
     /**
+     * Enregistre la même décision pour plusieurs assets en une fois ("Tout garder" / "Tout supprimer").
+     * Même logique que saveDecision (wasSyncedSkip conservé), mais en une lecture + insertions par lots.
+     */
+    suspend fun saveDecisions(assetSizes: Map<String, Long?>, albumId: String, userId: String, decision: String) {
+        if (assetSizes.isEmpty()) return
+        val existing = swipeDecisionDao.getAllDecisionsForUserRaw(userId)
+            .filter { it.assetId in assetSizes }
+            .associateBy { it.assetId }
+        val now = System.currentTimeMillis()
+        val entities = assetSizes.map { (assetId, size) ->
+            val old = existing[assetId]
+            SwipeDecisionEntity(
+                assetId = assetId,
+                albumId = albumId,
+                userId = userId,
+                decision = decision,
+                fileSize = size ?: old?.fileSize,
+                createdAt = old?.createdAt ?: now,
+                isSynced = false,
+                wasSyncedSkip = old != null && ((old.decision == "SKIP" && old.isSynced) || old.wasSyncedSkip)
+            )
+        }
+        entities.chunked(DB_BATCH_SIZE).forEach { swipeDecisionDao.insertDecisions(it) }
+    }
+
+    /**
      * Marque plusieurs assets comme synchronisés pour un utilisateur.
      */
     suspend fun markAsSynced(assetIds: List<String>, userId: String) {

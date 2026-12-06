@@ -62,4 +62,15 @@ class AlbumRepository(
             })
         }
     }
+
+    /** Albums (de l'utilisateur ou partagés) qui contiennent cet asset. */
+    suspend fun getAlbumsForAsset(assetId: String): List<Album> = api.getAlbumsForAsset(assetId)
+
+    /** Retire des assets d'un album sur Immich (les médias eux-mêmes ne sont pas supprimés). */
+    suspend fun removeAssetsFromAlbum(albumId: String, assetIds: List<String>, userId: String? = null) {
+        api.removeAssetsFromAlbum(albumId, AddAssetsToAlbumRequest(assetIds))
+        if (albumAssetDao != null && userId != null) {
+            albumAssetDao.removeAlbumAssets(albumId, assetIds, userId)
+        }
+    }
 }

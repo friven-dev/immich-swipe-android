@@ -1176,6 +1176,97 @@ class SwipeViewModel(
         }
     }
 
+    // --- Tout garder / Tout supprimer (appui long sur les boutons vert / rouge) ---
+
+    /** Médias chargés de la pile qui n'ont pas encore de décision (dont la photo affichée). */
+    fun remainingUndecidedCount(): Int {
+        val state = _uiState.value
+        return state.assets.count { it.id !in state.decisions }
+    }
+
+    fun requestBulkDecision(decision: SwipeDecision?) {
+        _uiState.update { it.copy(bulkDecision = decision) }
+    }
+
+    /**
+     * Applique la décision demandée à tous les médias restants sans décision.
+     * Comme un swipe : enregistré localement, rien n'est envoyé à Immich avant la synchronisation.
+     */
+    fun applyBulkDecision() {
+        val state = _uiState.value
+        val decision = state.bulkDecision ?: return
+        val targets = state.assets.filter { it.id !in state.decisions }
+        if (targets.isEmpty()) {
+            _uiState.update { it.copy(bulkDecision = null) }
+            return
+        }
+        hasStartedSwiping = true
+        val sizes = targets.associate { it.id to (state.assetSizes[it.id] ?: it.exifInfo?.fileSizeInBytes) }
+
+        _uiState.value = state.copy(
+            decisions = state.decisions + targets.associate { it.id to decision },
+            assetSizes = state.assetSizes + sizes.mapNotNull { (id, size) -> size?.let { id to it } },
+            currentIndex = state.assets.size, // Pile terminée
+            bulkDecision = null
+        )
+        updateSummaryStats()
+
+        viewModelScope.launch {
+            try {
+                val config = sessionRepository.sessionConfig.first() ?: throw IllegalStateException("Session not available")
+                swipeDecisionRepository.saveDecisions(sizes, album.id, config.userId, decision.name)
+                AppLogger.i("Swipe", "Décision groupée ${decision.name} sur ${targets.size} médias")
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                AppLogger.e("Swipe", "Erreur lors de la décision groupée", e)
+                _uiState.update { it.copy(error = e.message) }
+            }
+        }
+    }
+
+    // --- Retirer d'un album (appui long sur le bouton album) ---
+
+    fun openRemoveFromAlbum() {
+        val asset = _uiState.value.currentAsset ?: return
+        _uiState.update {
+            it.copy(showRemoveFromAlbum = true, isLoadingAssetAlbums = true, assetAlbums = emptyList(), assetAlbumsError = null)
+        }
+        viewModelScope.launch {
+            try {
+                val albums = albumRepository.getAlbumsForAsset(asset.id).sortedBy { it.albumName.lowercase() }
+                _uiState.update { it.copy(assetAlbums = albums, isLoadingAssetAlbums = false) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                AppLogger.e("Swipe", "Erreur lors du chargement des albums du média", e)
+                _uiState.update { it.copy(isLoadingAssetAlbums = false, assetAlbumsError = e.message ?: "Error") }
+            }
+        }
+    }
+
+    fun dismissRemoveFromAlbum() {
+        _uiState.update { it.copy(showRemoveFromAlbum = false, removingAlbumId = null) }
+    }
+
+    fun removeCurrentAssetFromAlbum(targetAlbum: Album) {
+        val asset = _uiState.value.currentAsset ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(removingAlbumId = targetAlbum.id, assetAlbumsError = null) }
+            try {
+                val config = sessionRepository.sessionConfig.first()
+                albumRepository.removeAssetsFromAlbum(targetAlbum.id, listOf(asset.id), config?.userId)
+                AppLogger.i("Swipe", "Asset retiré de l'album ${targetAlbum.albumName}")
+                _uiState.update { s ->
+                    s.copy(assetAlbums = s.assetAlbums.filterNot { it.id == targetAlbum.id }, removingAlbumId = null)
+                }
+                loadAvailableAlbums() // Comptes à jour pour la popup d'ajout
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                AppLogger.e("Swipe", "Erreur lors du retrait de l'album", e)
+                _uiState.update { it.copy(removingAlbumId = null, assetAlbumsError = e.message ?: "Error") }
+            }
+        }
+    }
+
     fun shareCurrentAsset(context: android.content.Context) {
         val asset = _uiState.value.currentAsset ?: return
         viewModelScope.launch {

@@ -36,5 +36,16 @@ data class ExifInfo(
     @SerializedName("exifImageHeight")
     val imageHeight: Int? = null,
     val make: String? = null,
-    val model: String? = null
+    val model: String? = null,
+    val lensModel: String? = null,
+    val fNumber: Double? = null,
+    val focalLength: Double? = null,
+    val iso: Int? = null,
+    val exposureTime: String? = null, // ex: "1/120"
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val city: String? = null,
+    val state: String? = null,
+    val country: String? = null,
+    val timeZone: String? = null
 )

@@ -62,6 +62,10 @@ interface ImmichApi {
 
     @PUT("api/albums/{id}/assets")
     suspend fun addAssetsToAlbum(@Path("id") albumId: String, @Body request: AddAssetsToAlbumRequest)
+
+    // DELETE avec corps : Retrofit impose @HTTP(hasBody = true)
+    @retrofit2.http.HTTP(method = "DELETE", path = "api/albums/{id}/assets", hasBody = true)
+    suspend fun removeAssetsFromAlbum(@Path("id") albumId: String, @Body request: AddAssetsToAlbumRequest)
 }
 
 /**
