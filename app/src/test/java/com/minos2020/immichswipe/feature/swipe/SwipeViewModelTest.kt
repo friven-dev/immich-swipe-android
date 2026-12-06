@@ -200,6 +200,27 @@ class SwipeViewModelTest {
     }
 
     @Test
+    fun `Removing the current photo from the album being sorted drops it from the swipe list`() = runTest {
+        assetsFlow.value = (1..3).map { createAsset("photo_$it") }
+        io.mockk.coEvery { assetRepository.getAssetDetail(any(), any()) } answers { createAsset(firstArg()) }
+
+        val viewModel = SwipeViewModel(assetRepository, sessionRepository, swipeDecisionRepository, albumRepository, testAlbum)
+        testScheduler.advanceUntilIdle()
+        val removedId = viewModel.uiState.value.currentAsset!!.id
+
+        viewModel.openRemoveFromAlbum()
+        viewModel.removeCurrentAssetFromAlbum(testAlbum)
+        testScheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        io.mockk.coVerify(exactly = 1) { albumRepository.removeAssetsFromAlbum(testAlbum.id, listOf(removedId), testUserId) }
+        assertEquals(2, state.totalCount)
+        assertEquals(false, state.assets.any { it.id == removedId })
+        assertEquals(false, state.showRemoveFromAlbum)
+        assertEquals(true, state.currentAsset != null && state.currentAsset!!.id != removedId)
+    }
+
+    @Test
     fun `Remaining count must equal Total assets minus Treated assets (synced or not)`() = runTest {
         // GIVEN : 5 photos au total, 1 déjà synchronisée
         assetsFlow.value = (1..5).map { createAsset("photo_$it") }

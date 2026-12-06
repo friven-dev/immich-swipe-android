@@ -1255,6 +1255,19 @@ class SwipeViewModel(
                 val config = sessionRepository.sessionConfig.first()
                 albumRepository.removeAssetsFromAlbum(targetAlbum.id, listOf(asset.id), config?.userId)
                 AppLogger.i("Swipe", "Asset retiré de l'album ${targetAlbum.albumName}")
+                if (targetAlbum.id == album.id) {
+                    // Retiré de l'album en cours de tri : il sort de la pile, on passe au suivant.
+                    allAssetsFoundFlow.value = allAssetsFoundFlow.value.filterNot { it.id == asset.id }
+                    _uiState.update { s ->
+                        s.copy(
+                            showRemoveFromAlbum = false,
+                            removingAlbumId = null,
+                            history = s.history - asset.id
+                        )
+                    }
+                    loadAvailableAlbums()
+                    return@launch
+                }
                 _uiState.update { s ->
                     s.copy(assetAlbums = s.assetAlbums.filterNot { it.id == targetAlbum.id }, removingAlbumId = null)
                 }
