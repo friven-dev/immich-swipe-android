@@ -145,7 +145,7 @@ class SessionRepository(context: Context) {
      * Expose le mode d'affichage par défaut des cartes.
      */
     val defaultCardDisplayMode: Flow<CardDisplayMode> = dataStore.getDefaultCardDisplayMode().map {
-        it?.let { try { CardDisplayMode.valueOf(it) } catch(e: Exception) { CardDisplayMode.FILL } } ?: CardDisplayMode.FILL
+        it?.let { try { CardDisplayMode.valueOf(it) } catch(e: Exception) { CardDisplayMode.FIT } } ?: CardDisplayMode.FIT
     }
 
     /**

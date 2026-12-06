@@ -57,7 +57,7 @@ data class SwipeUiState(
     val includeArchived: Boolean = false,
     val localFavorites: Map<String, Boolean> = emptyMap(), // Map de AssetID -> Nouveau statut favori
     val localRotations: Map<String, Int> = emptyMap(), // Map de AssetID -> Degrés de rotation (0, 90, 180, 270)
-    val cardDisplayMode: CardDisplayMode = CardDisplayMode.FILL,
+    val cardDisplayMode: CardDisplayMode = CardDisplayMode.FIT,
     val sortOrder: SwipeSortOrder = SwipeSortOrder.DATE_DESC,
     val sortPriority: SwipeSortPriority = SwipeSortPriority.NONE,
     val albumCameras: List<CameraCount> = emptyList(), // Appareils présents dans l'album (avant filtre)

@@ -54,7 +54,7 @@ data class SettingsUiState(
     val cameraLoadError: String? = null,
     val showLogsDialog: Boolean = false,
     val showClearLogsConfirmation: Boolean = false,
-    val defaultCardDisplayMode: CardDisplayMode = CardDisplayMode.FILL,
+    val defaultCardDisplayMode: CardDisplayMode = CardDisplayMode.FIT,
     val shareButtonPosition: IconPosition = IconPosition.TOP_LEFT,
     val rotateButtonPosition: IconPosition = IconPosition.BOTTOM_RIGHT,
     val showLogoutConfirmation: Boolean = false,
